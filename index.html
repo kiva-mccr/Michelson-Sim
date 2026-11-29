@@ -226,7 +226,7 @@ dialog.dlg.copydlg{width:min(760px,94vw)}#copyImg{display:block;max-width:100%;h
       <p class="hint" data-touch="Drag the white dot to tilt · drag the rim or pinch for field of view · double-tap resets tilt">Drag the white dot to tilt (at 0, 0 it appears when you hover the pattern) · drag the rim or scroll for field of view · double-click resets tilt</p>
       <div id="ringBox"><div id="ringWrap"><canvas id="ring" width="400" height="400" aria-label="Interference pattern"></canvas><canvas id="ringGL" class="ringc" width="400" height="400" hidden></canvas><canvas id="ringGPU" class="ringc" width="400" height="400" hidden></canvas><svg id="ringOv" role="slider" aria-label="Drag to tilt, drag the rim or scroll to change the field of view" tabindex="0"></svg></div></div>
       <div class="chips"><span class="chip">Tilt $\alpha_x$ <b id="txV"></b></span><span class="chip">$\alpha_y$ <b id="tyV"></b></span><button id="tReset" class="mini" title="Reset tilt to 0, 0">Reset tilt</button><span class="chip">Field of view $\theta_{\max}$ <b id="fV"></b></span></div>
-      <div class="chips"><span class="chip">Exposure <span class="seg" role="group" aria-label="Exposure"><button id="exA" class="mini" title="Brightest point inside the field of view at full brightness">Auto (view)</button><button id="exP" class="mini" title="The zero-OPD bright fringe (the interferogram's peak) at full brightness">Peak</button></span></span><label class="chk"><input type="checkbox" id="iruv"> IR/UV as grey</label><label class="chk"><input type="checkbox" id="eqb"> Equal brightness per power</label></div>
+      <div class="chips"><span class="chip">Exposure <span class="seg" role="group" aria-label="Exposure"><button id="exA" class="mini" title="Brightest point inside the field of view at full brightness">Auto (view)</button><button id="exP" class="mini" title="The zero-OPD bright fringe (the interferogram's peak) at full brightness">Peak</button></span></span><span class="chip">Brightness <span class="seg" role="group" aria-label="Brightness"><button id="brE" class="mini" title="As the eye sees it: equal powers look as bright as the eye's sensitivity makes them, and IR and UV are invisible">Eye</button><button id="brQ" class="mini" title="Equal powers look equally strong; light the eye barely sees fades to grey, so IR and UV show as grey">Equal power</button></span></span></div>
       <div class="fig" id="profBox"><canvas id="profC"></canvas><svg id="prof"></svg></div>
     </div>
   </section>
@@ -267,8 +267,8 @@ dialog.dlg.copydlg{width:min(760px,94vw)}#copyImg{display:block;max-width:100%;h
   <div class="dh"><h2 id="eqdlg2t">Interferometer: equations and notes</h2><button data-close>Close</button></div>
   <div class="db"><div class="eq big">$$I(x,y)=\tfrac12\int_0^\infty S(\sigma)\left[1+\cos 2\pi\sigma\,\delta(x,y)\right]d\sigma$$</div><div class="eq big">$$\delta(x,y)=2d\cos\theta+2(\alpha_x x+\alpha_y y)$$</div><div class="eq big">$$\tan\theta=\frac{r}{r_{\max}}\tan\theta_{\max}$$</div><p class="note">$x,y$ are mirror-plane coordinates in mm. The visible half-width of the mirror is $a=L\tan\theta_{\max}$ with $L=28.4$ mm (5 mm at 10°), so the field of view zooms the rings and the tilt wedge together.<sup><a href="#s1">[1]</a><a href="#s4">[4]</a><a href="#s14">[14]</a></sup> The tilt $(\alpha_x,\alpha_y)$ is on the fixed mirror $M_1$ and $M_2$ only moves by $d$. Only the tilt between the two mirror images enters $\delta$, so it would be the same on either mirror. The schematic shows the tilt on $M_1$, greatly exaggerated: $\alpha_x$ turns it in the plane of the drawing, and $\alpha_y$ leans it towards you (its silvered face shows, for $\alpha_y>0$) or away (its back shows, for $\alpha_y<0$).</p><p class="lab">With your current settings:</p><div class="eq big" id="eqP"></div><ul class="note bl">
 <li>Colours are what an eye would see, from the CVRL CIE 2006 colour-matching functions.<sup><a href="#s13">[13]</a></sup></li>
-<li>Light outside 390–830 nm adds no colour, but it still counts in the brightness profile. Tick <i>IR/UV as grey</i> to show it as grey instead. Its markers in the source spectrum are always drawn grey so they stay visible.</li>
-<li>Brightness follows the eye: each colour keeps its true luminance. The exposure puts the brightest point in view (<i>Auto</i>) or the zero-OPD fringe (<i>Peak</i>) at full brightness. <i>Equal brightness per power</i> instead shows every wavelength equally strong per unit power.</li>
+<li>Light the eye can't see (below about 390 nm, above about 730 nm) still counts in the brightness profile. Under <i>Eye</i> it is invisible, and colours fade to black at both ends of the spectrum as the eye's sensitivity falls. Under <i>Equal power</i> it fades to grey instead, gradually, on the UV and IR sides alike. The markers in the source spectrum always use the <i>Equal power</i> colour, so an invisible line is grey.</li>
+<li>Brightness follows the eye: each colour keeps its true luminance. The exposure puts the brightest point in view (<i>Auto</i>) or the zero-OPD fringe (<i>Peak</i>) at full brightness. The <i>Brightness</i> switch's <i>Equal power</i> instead shows every wavelength equally strong per unit power.</li>
 <li>Each pixel is the exact average of the pattern over its footprint, so rings finer than a pixel blend smoothly instead of forming false moiré.</li>
 <li>The pattern is drawn by the fastest renderer on your device. The page starts with the first one available in the order WebGPU, WebGL2, the CPU on all cores (Web Workers), the CPU on one core. Once the first image is done, a short speed test has each of them compute the same image, then switches to the fastest and remembers it for this device. The ? in the corner of this panel shows which one is in use, the test's times, and the resolution it is drawing at. All four evaluate the same per-pixel formula. On the GPU, the large part of each fringe phase, $k_b\cdot 2d \bmod 2\pi$, is computed in 64-bit on the CPU, and the cosine is taken with an accurate series, because GPU arithmetic is 32-bit. The "Ring pixels" check reads the active renderer's pixels back and compares them with brute-force integration.</li>
 <li>The profile below is a cut through the centre along the dashed line: the tilt direction $(\alpha_x,\alpha_y)$, or $x$ with no tilt.</li>
@@ -314,11 +314,14 @@ dialog.dlg.copydlg{width:min(760px,94vw)}#copyImg{display:block;max-width:100%;h
         <p class="note">In the interfered spectrum the band is $[0,\max_k S(\sigma_k)]$ over the peaks $\sigma_k=k/|\delta_0|$ of $T$ in the pixel, and the shaded area is the footprint average in closed form, with $s_\sigma$ the 0.5 px footprint in $\sigma$ at the pixel centre $\sigma_c$:</p><div class="eq">$$\begin{aligned}\langle S\,T\rangle&=\sum_n\frac{a_n w_n}{2\sqrt{q_n}}\,e^{-(\sigma_c-\sigma_n)^2/q_n}\\&\quad\times\big[1+e^{-\pi^2\delta_0^2/p_n}\cos 2\pi\delta_0\mu_n\big]\end{aligned}$$</div><div class="eq">$$q_n=w_n^2+2s_\sigma^2$$</div><div class="eq">$$p_n=\frac{1}{w_n^2}+\frac{1}{2s_\sigma^2}$$</div><div class="eq">$$\mu_n=\frac{\sigma_n/w_n^2+\sigma_c/(2s_\sigma^2)}{p_n}$$</div>
         <p class="mh3">4 · Colour</p>
         <div class="eq">$$\begin{aligned}(X,Y,Z)&=\sum_k p_k\,\tfrac12\big[1+\langle e^{-a_k\delta^2}\cos b_k\delta\rangle\big]\\&\qquad\times\big(\bar x,\bar y,\bar z\big)(\lambda_k)\end{aligned}$$</div>
-        <p class="note">Each Gaussian is split into $K$ sub-Gaussians spanning $\pm2.8w$, spaced $\Delta x\,w$ apart with $\Delta x=5.6/(K-1)$, each with width $w_s=\Delta x\,w$. $K$ is at least 15 and large enough that $w_s\le0.012\ \mu\text{m}^{-1}$, with a maximum of 241. The whole Gaussian is always computed, including any part outside the plotted 380–800 nm window: that light carries power (it counts in $I_{\rm tot}$, the interferogram and the ring's brightness profile) but outside 390–830 nm it adds no colour (or, with <i>IR/UV as grey</i>, the grey $0.25\,(X_{D65},1,Z_{D65})$ per unit power). Each sub-band's colour is its own shape integrated against the colour-matching functions. Their weights are $\propto e^{-(x_k/w_c)^2}$ with $w_c=\sqrt{1-\Delta x^2}\,w$, chosen so the convolution reproduces the parent Gaussian. The colour-matching functions $\bar x\bar y\bar z$ are CVRL CIE 2006 2°.<sup><a href="#s13">[13]</a></sup> XYZ is converted to linear sRGB $c$ with the IEC 61966-2-1 matrix. A colour outside the gamut gets just enough white to clear its negative channel, then is scaled back to its own luminance $Y$, so both its dominant wavelength and its brightness to the eye are kept:</p>
+        <p class="note">Each Gaussian is split into $K$ sub-Gaussians spanning $\pm2.8w$, spaced $\Delta x\,w$ apart with $\Delta x=5.6/(K-1)$, each with width $w_s=\Delta x\,w$. $K$ is at least 15 and large enough that $w_s\le0.012\ \mu\text{m}^{-1}$, with a maximum of 241. The whole Gaussian is always computed, including any part outside the plotted 380–800 nm window: that light carries power (it counts in $I_{\rm tot}$, the interferogram and the ring's brightness profile) but outside 390–830 nm it adds no colour (under <i>Equal power</i>, see below, it is the grey $G=0.25\,(X_{D65},1,Z_{D65})$ per unit power). Each sub-band's colour is its own shape integrated against the colour-matching functions. Their weights are $\propto e^{-(x_k/w_c)^2}$ with $w_c=\sqrt{1-\Delta x^2}\,w$, chosen so the convolution reproduces the parent Gaussian. The colour-matching functions $\bar x\bar y\bar z$ are CVRL CIE 2006 2°.<sup><a href="#s13">[13]</a></sup> XYZ is converted to linear sRGB $c$ with the IEC 61966-2-1 matrix. A colour outside the gamut gets just enough white to clear its negative channel, then is scaled back to its own luminance $Y$, so both its dominant wavelength and its brightness to the eye are kept:</p>
         <div class="eq">$$c\to(c-m)\,\frac{Y}{Y-m\,L_s},\qquad m=\min(c,0)$$</div>
         <p class="note">$L_s$ is the luminance of linear white $(1,1,1)$. The ring is multiplied by one exposure: <i>Auto (view)</i> puts the brightest point inside the field of view at a largest channel of 1, <i>Peak</i> the zero-OPD bright fringe. A colour still above 1 keeps its $Y$ and blends toward the grey $g=Y/L_s$ until its largest channel is 1 (white once $g\ge1$):</p>
         <div class="eq">$$c\to g+(c-g)\,\frac{1-g}{\max c-g}$$</div>
-        <p class="note">Then it is sRGB-encoded. With <i>Equal brightness per power</i>, each wavelength's $(\bar x,\bar y,\bar z)$ is first divided by the largest channel of its own colour, so equal powers show equally strong whatever the eye's sensitivity. The wavelength bars show an equal-energy spectrum at its true relative luminance.</p>
+        <p class="note">Then it is sRGB-encoded. With <i>Brightness</i> set to <i>Equal power</i>, each wavelength's $(\bar x,\bar y,\bar z)$ is first divided by the largest channel $m(\lambda)$ of its own colour, so equal powers show equally strong whatever the eye's sensitivity, and faded toward the grey $G$ where the eye stops seeing it:</p>
+        <div class="eq">$$\mathbf{E}(\lambda)=v\,\frac{(\bar x,\bar y,\bar z)}{m(\lambda)}+(1-v)\,G$$</div>
+        <div class="eq">$$v=t^2(3-2t),\quad t=\mathrm{clamp}\!\left(\frac{\ln\bar y-\ln\bar y(390)}{\ln10^{-2}-\ln\bar y(390)},0,1\right)$$</div>
+        <p class="note">So $v=1$ from 411 to 688 nm, and it falls smoothly to 0 at 390 nm and at 730 nm: the UV and IR sides are treated alike. Line markers use $\mathbf E(\lambda)$; the interferogram trace mixes the sub-bands' $\mathbf E$ by their power at each $\delta$. The wavelength bars show an equal-energy spectrum at its true relative luminance.</p>
         <p class="mh3">5 · Definitions, not physics</p>
         <p class="note">Both auto ranges start from the OPD $\delta_s$ where $\sum_g I_g e^{-(\pi w_g\delta_s)^2}=0.02\,I_{\rm tot}$. The interferogram spans $\pm1.08\,\delta_s$, rounded up to two significant figures. The mirror rail spans $\pm0.6\,\delta_s$ in $d$, i.e. $\pm1.2\,\delta_s$ in OPD, rounded up to a 1–2–5 value. With no Gaussians they cover one beat period, or 30 fringes for a single line. In the profile and the dense interferogram, the shaded band is $\tfrac12(1\pm|\gamma|)$ at the column centre.</p>
       </div>
@@ -437,22 +440,27 @@ const inGamut=x=>[...showLin(x[0],x[1],x[2],false)];
 const gam=v=>{v=clamp(v,0,1);return v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055};
 const hex=c=>'#'+c.map(v=>Math.round(255*gam(v)).toString(16).padStart(2,'0')).join('');
 function cmf(l){if(!(l>=390&&l<=830))return null;const t=l-390,i=Math.min(439,Math.floor(t)),f=t-i;return[0,1,2].map(k=>CMF[3*i+k]*(1-f)+CMF[3*(i+1)+k]*f)}
-/* light outside the tabulated 390–830 nm (or at σ ≤ 0) carries power but no colour: invisible, or, with "IR/UV as grey" (IRUV),
-   a neutral grey of luminance 0.25 per unit power (GREY, D65 chromaticity) so it can be seen. The markers always show it grey. */
-const GREY=[0.95047*0.25,0.25,1.08883*0.25];let IRUV=false,EQB=false;
-const colKey=()=>(IRUV?1:0)+(EQB?2:0);  /* in the cache keys of everything drawn with visXYZ or barHex */
-const xyzOf=l=>cmf(l)||GREY;
-/* "Equal brightness per power" (EQB, Kiva, MS-27): each wavelength's XYZ divided by its largest shown linear channel, so equal
-   powers show at equal display strength whatever the eye's sensitivity (a weighting applied before mixing, so mixtures and
-   fringes stay exact for the weighted spectrum) */
-const ZERO3=[0,0,0],visXYZ=l=>{const x=cmf(l)||(IRUV&&l>0?GREY:ZERO3);if(!EQB||x===ZERO3)return x;const c=showLin(x[0],x[1],x[2],false),m=Math.max(c[0],c[1],c[2]);return m>0?x.map(v=>v/m):ZERO3};
-const norm=c=>{const m=Math.max(c[0],c[1],c[2]);return m>1e-9?c.map(v=>v/m):[0.5,0.5,0.5]};
-/* a line marker: its colour's hue at full brightness (the interferogram trace's hueOf likewise) */
-const markHex=l=>hex(norm(inGamut(xyzOf(l))));
-/* the wavelength bar: an equal-energy spectrum at its true relative luminance (Kiva chose option A, MS-27), scaled so the
-   brightest channel anywhere on the bar is 1 */
+/* Brightness (MS-27, revised MS-28): "Eye" shows each wavelength as the eye sees it, cmf(λ): it fades to black at both ends as
+   the eye's sensitivity falls, and light outside 390–830 nm (or at σ ≤ 0) carries power but no colour. "Equal power" (EQB, Kiva)
+   shows equal powers equally strong: a wavelength's XYZ divided by the largest channel of its own shown colour, faded toward the
+   grey GREY (linear 0.25, D65 chromaticity) as the eye stops seeing it, by vis(ȳ): 1 where ȳ ≥ 1e-2 (411–688 nm), 0 where ȳ ≤ ȳ(390)
+   (≤ 390 nm, ≥ 730 nm), smooth in log ȳ between. So the UV and IR sides behave alike and the change is gradual. A weighting
+   applied before mixing, so mixtures and fringes stay exact for the weighted spectrum. */
+const GREY=[0.95047*0.25,0.25,1.08883*0.25],ZERO3=[0,0,0];let EQB=false;
+const colKey=()=>EQB?1:0;  /* in the cache keys of everything drawn with visXYZ or barHex */
+const YLO=Math.log(CMF[1]),YHI=Math.log(1e-2);
+const vis=y=>{const t=y>0?clamp((Math.log(y)-YLO)/(YHI-YLO),0,1):0;return t*t*(3-2*t)};
+/* the equal-power colour of one wavelength (also the hue of markers and the interferogram trace, below) */
+const eqXYZ=l=>{if(!(l>0))return ZERO3;const x=cmf(l),v=x?vis(x[1]):0;if(!v)return GREY;
+  const c=showLin(x[0],x[1],x[2],false),m=Math.max(c[0],c[1],c[2]);return x.map((u,k)=>v*u/m+(1-v)*GREY[k])};
+const visXYZ=l=>EQB?eqXYZ(l):cmf(l)||ZERO3;
+/* a line marker: its equal-power colour, so a hue at full brightness that fades to the mid grey of GREY (#898989) as the eye
+   sees less of it; the interferogram trace mixes the same colours by power (hueAt in plots-range.js) */
+const markHex=l=>hex(inGamut(eqXYZ(l)));
+/* the wavelength bar: Eye, an equal-energy spectrum at its true relative luminance (Kiva chose option A, MS-27), scaled so the
+   brightest channel anywhere on the bar is 1; Equal power, each wavelength's equal-power colour */
 let BARMAX=0;for(let l=390;l<=830;l++){const x=cmf(l);BARMAX=Math.max(BARMAX,...inGamut(x))}
-const barHex=l=>{const x=visXYZ(l),m=EQB?1:BARMAX;return hex(inGamut(x).map(v=>v/m))};  /* with EQB every visible nm has largest channel 1 */
+const barHex=l=>{const x=visXYZ(l),m=EQB?1:BARMAX;return hex(inGamut(x).map(v=>v/m))};
 
 const presets={
   hene:[{s:1000/632.8,a:0.85,f:0}],
@@ -466,7 +474,7 @@ const STORE='mich-sim-v2',SAVED=(()=>{try{return JSON.parse(localStorage.getItem
 try{const v=SAVED;
   if(v&&Array.isArray(v.c)){comps=v.c;$('d').value=v.d;if(v.fov)$('fov').value=v.fov;if(v.tx!=null){$('tx').value=v.tx;$('ty').value=v.ty}if(v.ra===false)$('rAuto').checked=false;if(v.env===false)$('envOn').checked=false}}catch(e){}
 comps.forEach(c=>{if(c.on===undefined)c.on=true});
-const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT,em:EXMODE,iruv:IRUV,eqb:EQB}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT,em:EXMODE,eqb:EQB}))}catch(e){}};
 /* Reading computed styles or box sizes after a DOM write forces the browser to recompute style or layout, and the draw loop
    alternates reads and writes. So theme colours and plot box sizes are read once and cached: colours until the theme changes
    (CSSC, cleared in ui-loop.js), sizes until a ResizeObserver or window resize reports a change (SZC). Same values, read once. */
@@ -488,7 +496,7 @@ let Rauto=50,Rman=91;  /* interferogram half-range (µm): automatic, or manual o
 const RANGE=()=>$('rAuto').checked?Rauto:Rman;
 let SWT=8;  /* sweep: seconds for one pass from −range to +range (MS-14), 0.5–600 s */
 const SWTset=t=>{if(t>0)SWT=clamp(t,0.5,600)};
-if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt);IRUV=!!SAVED.iruv;EQB=!!SAVED.eqb}
+if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt);EQB=!!SAVED.eqb}
 const col=c=>markHex(1000/c.s);
 function gamma(d,cs=act()){let re=0,im=0,A=0;for(const c of cs){const w=wOf(c),pc=P(c),e=w?pc*Math.exp(-((Math.PI*w*d)**2)):pc,p=2*Math.PI*c.s*d;re+=e*Math.cos(p);im+=e*Math.sin(p);A+=pc}  /* a line (w = 0) has e^0 = 1 exactly */
   return A?[re/A,im/A]:[0,0]}
@@ -511,7 +519,7 @@ let YM=1;function calcYM(){if(drag)return YM;const ts=trueShape();let m=Math.max
    Giving each sub-band its own coherence envelope keeps the sum equal to the analytic Gaussian (error < 1e-4) at every OPD;
    bare delta-function sub-lines would falsely "revive" interference at delta ~ 1/spacing. */
 const SPAN=2.8;let slKey='',slVal=null;
-function sublines(){const key=JSON.stringify([IRUV,EQB,act().map(c=>[c.s,c.a,c.f])]);if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
+function sublines(){const key=JSON.stringify([EQB,act().map(c=>[c.s,c.a,c.f])]);if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
 /* the sub-bands of any component list (the startup speed test uses a fixed one) */
 function splitBands(cs){const out=[];let gi=0;for(const c of cs){gi++;if(!c.f){out.push({s:c.s,p:P(c),w:0,g:gi,pka:0});continue}
   /* sub-band count: at least 15, and fine enough that each sub-band is ≤ 0.012 µm⁻¹ wide (≈ 3.5 nm at 550 nm), max 241; spans ±2.8w */
@@ -520,8 +528,8 @@ function splitBands(cs){const out=[];let gi=0;for(const c of cs){gi++;if(!c.f){o
   for(const[s,g]of ws)out.push({s,p:P(c)*g/t,w:dx*w,g:gi,pka})}
   for(const o of out){o.X=bandXYZ(o.s,o.w);o.ka=(Math.PI*o.w)**2;o.kb=2*Math.PI*o.s}return out}
 /* XYZ of one sub-band: its own Gaussian shape integrated against the CVRL functions (Simpson, 41 points over ±3.5 w_s) */
-function bandXYZ(s,ws){if(!ws)return visXYZ(1000/s);const n=40,a=s-3.5*ws,h=7*ws/n,X=[0,0,0];let tw=0;
-  for(let i=0;i<=n;i++){const sg=a+i*h,wt=(i===0||i===n?1:(i%2?4:2))*Math.exp(-(((sg-s)/ws)**2)),x=visXYZ(1000/sg);X[0]+=wt*x[0];X[1]+=wt*x[1];X[2]+=wt*x[2];tw+=wt}return X.map(v=>v/tw)}
+function bandXYZ(s,ws,f=visXYZ){if(!ws)return f(1000/s);const n=40,a=s-3.5*ws,h=7*ws/n,X=[0,0,0];let tw=0;
+  for(let i=0;i<=n;i++){const sg=a+i*h,wt=(i===0||i===n?1:(i%2?4:2))*Math.exp(-(((sg-s)/ws)**2)),x=f(1000/sg);X[0]+=wt*x[0];X[1]+=wt*x[1];X[2]+=wt*x[2];tw+=wt}return X.map(v=>v/tw)}
 
 /* ---------- touch: wording, finger-sized hit areas and two-finger pinch (the touch version of scroll-to-zoom) ---------- */
 /* TOUCH: the main pointer is a finger (phones, tablets). It sizes the drawn handles; hit tests size by each event's own pointerType */
@@ -786,7 +794,12 @@ function renderOut(){
 const PIXSD=0.5;
 const avgTerm=(ka,kb,dm,t2)=>{const q=1+2*ka*t2;return Math.exp(-(ka*dm*dm+0.5*kb*kb*t2)/q)*Math.cos(kb*dm/q)/Math.sqrt(q)};
 function xyzAt(dm,t2,SL){let X=0,Y=0,Z=0;for(const o of SL){const v=0.5*o.p*(1+avgTerm(o.ka,o.kb,dm,t2));X+=v*o.X[0];Y+=v*o.X[1];Z+=v*o.X[2]}return[X,Y,Z]}
-const hueOf=xyz=>norm(inGamut(xyz));
+/* the trace's colour (MS-28): the sub-bands' marker colours (eqXYZ, integrated over each sub-band) mixed by their power at δ,
+   at the power-weighted mean of their own strengths (1 for a visible hue, 0.25 for the grey), so it matches the markers: a
+   visible mixture at full brightness, invisible light grey, never a dim tail stretched to full brightness */
+function hueBands(SL){if(!SL.H){SL.H=SL.map(o=>bandXYZ(o.s,o.w,eqXYZ));SL.Hm=SL.H.map(h=>Math.max(...inGamut(h)))}return SL}
+function hueAt(dm,t2,SL){hueBands(SL);const A=[0,0,0];let B=0,W=0;SL.forEach((o,i)=>{const v=0.5*o.p*(1+avgTerm(o.ka,o.kb,dm,t2)),h=SL.H[i];
+  A[0]+=v*h[0];A[1]+=v*h[1];A[2]+=v*h[2];B+=v*SL.Hm[i];W+=v});if(!(W>0))return ZERO3;const c=inGamut(A),m=Math.max(...c);return m>0?c.map(u=>u*B/(W*m)):ZERO3}
 const GL=new Float32Array(4097);for(let i=0;i<=4096;i++)GL[i]=255*gam(i/4096);
 const enc=v=>GL[v<=0?0:v>=1?4096:(v*4096+0.5)|0];
 
@@ -804,10 +817,10 @@ let ifgKey='',ifgEnv='';
 let IFGC=0,ifgR=0,IG={};
 function ifgWin(){const R=RANGE(),d0=D0();if(R!==ifgR){ifgR=R;IFGC=0}IFGC=clamp(IFGC,d0-R,d0+R);return[IFGC-R,IFGC+R]}
 /* the trace: I(δ), coloured by the perceived colour of each column (its footprint average, t2 = its OPD variance; 0 in the SVG gradient) */
-function ifgTraces(t2){const cs=act(),[lo,hi]=ifgWin(),SL=sublines(),dAt=t=>lo+(hi-lo)*t;return[{sig:fringeSig(dAt,cs),col:t=>rgb8(hueOf(xyzAt(dAt(t),t2,SL))),vary:true,w:0.6,id:'ifgHue'}]}
+function ifgTraces(t2){const cs=act(),[lo,hi]=ifgWin(),SL=sublines(),dAt=t=>lo+(hi-lo)*t;return[{sig:fringeSig(dAt,cs),col:t=>rgb8(hueAt(dAt(t),t2,SL)),vary:true,w:0.6,id:'ifgHue'}]}
 function renderIfg(){
   const svg=$('ifg'),cv=$('ifgC'),[W,H]=box(svg);if(!W)return;
-  const dpr=DPR(),[lo,hi]=ifgWin(),key=JSON.stringify([act().map(c=>[c.s,c.a,c.f]),colKey(),lo,hi,W,H,dpr]),fresh=key!==ifgKey;ifgKey=key;
+  const dpr=DPR(),[lo,hi]=ifgWin(),key=JSON.stringify([act().map(c=>[c.s,c.a,c.f]),lo,hi,W,H,dpr]),fresh=key!==ifgKey;ifgKey=key;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const R=(hi-lo)/2,c0=lo+R,pl=46,pr=10,pt=10,pb=42,x=d=>pl+(d-lo)/(hi-lo)*(W-pl-pr),y=v=>pt+(1-v)*(H-pt-pb),mute=css('--mute');
   if(fresh){g.clearRect(0,0,W,H);g.fillStyle='#05070f';g.fillRect(pl,pt,W-pl-pr,H-pt-pb)}
@@ -1748,10 +1761,12 @@ pinch(ov,{start:()=>{rdrag=null;renderOv()},scale:f=>{setFov(+$('fov').value*f);
 ov.addEventListener('keydown',e=>{const st=e.shiftKey?1:10,k={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,st],ArrowDown:[0,-st]}[e.key];
   if(k){e.preventDefault();tGlide=null;setTilt(+$('tx').value+k[0],+$('ty').value+k[1]);update(false)}
   if(e.key==='+'||e.key==='-'){e.preventDefault();setFov(+$('fov').value*(e.key==='+'?1.1:1/1.1));update(false)}});
-/* colour controls (MS-27): exposure mode, IR/UV as grey, equal brightness per power (saved with the state) */
-const EXB=[['exA','auto'],['exP','peak']],colourUI=()=>{for(const[id,m]of EXB)$(id).setAttribute('aria-pressed',EXMODE===m);$('iruv').checked=IRUV;$('eqb').checked=EQB};
-for(const[id,m]of EXB)$(id).addEventListener('click',()=>{EXMODE=m;colourUI();update(false)});
-$('iruv').addEventListener('change',e=>{IRUV=e.target.checked;update(false)});$('eqb').addEventListener('change',e=>{EQB=e.target.checked;update(false)});
+/* colour controls (MS-27, MS-28): two segmented switches, Exposure and Brightness, saved with the state; each button names
+   its switch (k) and the value it sets */
+const SEG={exA:['ex','auto'],exP:['ex','peak'],brE:['br',false],brQ:['br',true]},
+  segGet={ex:()=>EXMODE,br:()=>EQB},segSet={ex:v=>{EXMODE=v},br:v=>{EQB=v}},
+  colourUI=()=>{for(const id in SEG){const[k,v]=SEG[id];$(id).setAttribute('aria-pressed',segGet[k]()===v)}};
+for(const id in SEG)$(id).addEventListener('click',()=>{const[k,v]=SEG[id];segSet[k](v);colourUI();update(false)});
 colourUI();
 /* mirror rail: a ruler spanning the current range ±m; drag (or click) the carriage, scroll to rescale the range */
 const rail=$('rail'),RPAD=16;let raildrag=false;

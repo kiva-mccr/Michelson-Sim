@@ -22,22 +22,27 @@ const inGamut=x=>[...showLin(x[0],x[1],x[2],false)];
 const gam=v=>{v=clamp(v,0,1);return v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055};
 const hex=c=>'#'+c.map(v=>Math.round(255*gam(v)).toString(16).padStart(2,'0')).join('');
 function cmf(l){if(!(l>=390&&l<=830))return null;const t=l-390,i=Math.min(439,Math.floor(t)),f=t-i;return[0,1,2].map(k=>CMF[3*i+k]*(1-f)+CMF[3*(i+1)+k]*f)}
-/* light outside the tabulated 390–830 nm (or at σ ≤ 0) carries power but no colour: invisible, or, with "IR/UV as grey" (IRUV),
-   a neutral grey of luminance 0.25 per unit power (GREY, D65 chromaticity) so it can be seen. The markers always show it grey. */
-const GREY=[0.95047*0.25,0.25,1.08883*0.25];let IRUV=false,EQB=false;
-const colKey=()=>(IRUV?1:0)+(EQB?2:0);  /* in the cache keys of everything drawn with visXYZ or barHex */
-const xyzOf=l=>cmf(l)||GREY;
-/* "Equal brightness per power" (EQB, Kiva, MS-27): each wavelength's XYZ divided by its largest shown linear channel, so equal
-   powers show at equal display strength whatever the eye's sensitivity (a weighting applied before mixing, so mixtures and
-   fringes stay exact for the weighted spectrum) */
-const ZERO3=[0,0,0],visXYZ=l=>{const x=cmf(l)||(IRUV&&l>0?GREY:ZERO3);if(!EQB||x===ZERO3)return x;const c=showLin(x[0],x[1],x[2],false),m=Math.max(c[0],c[1],c[2]);return m>0?x.map(v=>v/m):ZERO3};
-const norm=c=>{const m=Math.max(c[0],c[1],c[2]);return m>1e-9?c.map(v=>v/m):[0.5,0.5,0.5]};
-/* a line marker: its colour's hue at full brightness (the interferogram trace's hueOf likewise) */
-const markHex=l=>hex(norm(inGamut(xyzOf(l))));
-/* the wavelength bar: an equal-energy spectrum at its true relative luminance (Kiva chose option A, MS-27), scaled so the
-   brightest channel anywhere on the bar is 1 */
+/* Brightness (MS-27, revised MS-28): "Eye" shows each wavelength as the eye sees it, cmf(λ): it fades to black at both ends as
+   the eye's sensitivity falls, and light outside 390–830 nm (or at σ ≤ 0) carries power but no colour. "Equal power" (EQB, Kiva)
+   shows equal powers equally strong: a wavelength's XYZ divided by the largest channel of its own shown colour, faded toward the
+   grey GREY (linear 0.25, D65 chromaticity) as the eye stops seeing it, by vis(ȳ): 1 where ȳ ≥ 1e-2 (411–688 nm), 0 where ȳ ≤ ȳ(390)
+   (≤ 390 nm, ≥ 730 nm), smooth in log ȳ between. So the UV and IR sides behave alike and the change is gradual. A weighting
+   applied before mixing, so mixtures and fringes stay exact for the weighted spectrum. */
+const GREY=[0.95047*0.25,0.25,1.08883*0.25],ZERO3=[0,0,0];let EQB=false;
+const colKey=()=>EQB?1:0;  /* in the cache keys of everything drawn with visXYZ or barHex */
+const YLO=Math.log(CMF[1]),YHI=Math.log(1e-2);
+const vis=y=>{const t=y>0?clamp((Math.log(y)-YLO)/(YHI-YLO),0,1):0;return t*t*(3-2*t)};
+/* the equal-power colour of one wavelength (also the hue of markers and the interferogram trace, below) */
+const eqXYZ=l=>{if(!(l>0))return ZERO3;const x=cmf(l),v=x?vis(x[1]):0;if(!v)return GREY;
+  const c=showLin(x[0],x[1],x[2],false),m=Math.max(c[0],c[1],c[2]);return x.map((u,k)=>v*u/m+(1-v)*GREY[k])};
+const visXYZ=l=>EQB?eqXYZ(l):cmf(l)||ZERO3;
+/* a line marker: its equal-power colour, so a hue at full brightness that fades to the mid grey of GREY (#898989) as the eye
+   sees less of it; the interferogram trace mixes the same colours by power (hueAt in plots-range.js) */
+const markHex=l=>hex(inGamut(eqXYZ(l)));
+/* the wavelength bar: Eye, an equal-energy spectrum at its true relative luminance (Kiva chose option A, MS-27), scaled so the
+   brightest channel anywhere on the bar is 1; Equal power, each wavelength's equal-power colour */
 let BARMAX=0;for(let l=390;l<=830;l++){const x=cmf(l);BARMAX=Math.max(BARMAX,...inGamut(x))}
-const barHex=l=>{const x=visXYZ(l),m=EQB?1:BARMAX;return hex(inGamut(x).map(v=>v/m))};  /* with EQB every visible nm has largest channel 1 */
+const barHex=l=>{const x=visXYZ(l),m=EQB?1:BARMAX;return hex(inGamut(x).map(v=>v/m))};
 
 const presets={
   hene:[{s:1000/632.8,a:0.85,f:0}],
@@ -51,7 +56,7 @@ const STORE='mich-sim-v2',SAVED=(()=>{try{return JSON.parse(localStorage.getItem
 try{const v=SAVED;
   if(v&&Array.isArray(v.c)){comps=v.c;$('d').value=v.d;if(v.fov)$('fov').value=v.fov;if(v.tx!=null){$('tx').value=v.tx;$('ty').value=v.ty}if(v.ra===false)$('rAuto').checked=false;if(v.env===false)$('envOn').checked=false}}catch(e){}
 comps.forEach(c=>{if(c.on===undefined)c.on=true});
-const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT,em:EXMODE,iruv:IRUV,eqb:EQB}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT,em:EXMODE,eqb:EQB}))}catch(e){}};
 /* Reading computed styles or box sizes after a DOM write forces the browser to recompute style or layout, and the draw loop
    alternates reads and writes. So theme colours and plot box sizes are read once and cached: colours until the theme changes
    (CSSC, cleared in ui-loop.js), sizes until a ResizeObserver or window resize reports a change (SZC). Same values, read once. */
@@ -73,7 +78,7 @@ let Rauto=50,Rman=91;  /* interferogram half-range (µm): automatic, or manual o
 const RANGE=()=>$('rAuto').checked?Rauto:Rman;
 let SWT=8;  /* sweep: seconds for one pass from −range to +range (MS-14), 0.5–600 s */
 const SWTset=t=>{if(t>0)SWT=clamp(t,0.5,600)};
-if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt);IRUV=!!SAVED.iruv;EQB=!!SAVED.eqb}
+if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt);EQB=!!SAVED.eqb}
 const col=c=>markHex(1000/c.s);
 function gamma(d,cs=act()){let re=0,im=0,A=0;for(const c of cs){const w=wOf(c),pc=P(c),e=w?pc*Math.exp(-((Math.PI*w*d)**2)):pc,p=2*Math.PI*c.s*d;re+=e*Math.cos(p);im+=e*Math.sin(p);A+=pc}  /* a line (w = 0) has e^0 = 1 exactly */
   return A?[re/A,im/A]:[0,0]}
@@ -96,7 +101,7 @@ let YM=1;function calcYM(){if(drag)return YM;const ts=trueShape();let m=Math.max
    Giving each sub-band its own coherence envelope keeps the sum equal to the analytic Gaussian (error < 1e-4) at every OPD;
    bare delta-function sub-lines would falsely "revive" interference at delta ~ 1/spacing. */
 const SPAN=2.8;let slKey='',slVal=null;
-function sublines(){const key=JSON.stringify([IRUV,EQB,act().map(c=>[c.s,c.a,c.f])]);if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
+function sublines(){const key=JSON.stringify([EQB,act().map(c=>[c.s,c.a,c.f])]);if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
 /* the sub-bands of any component list (the startup speed test uses a fixed one) */
 function splitBands(cs){const out=[];let gi=0;for(const c of cs){gi++;if(!c.f){out.push({s:c.s,p:P(c),w:0,g:gi,pka:0});continue}
   /* sub-band count: at least 15, and fine enough that each sub-band is ≤ 0.012 µm⁻¹ wide (≈ 3.5 nm at 550 nm), max 241; spans ±2.8w */
@@ -105,6 +110,6 @@ function splitBands(cs){const out=[];let gi=0;for(const c of cs){gi++;if(!c.f){o
   for(const[s,g]of ws)out.push({s,p:P(c)*g/t,w:dx*w,g:gi,pka})}
   for(const o of out){o.X=bandXYZ(o.s,o.w);o.ka=(Math.PI*o.w)**2;o.kb=2*Math.PI*o.s}return out}
 /* XYZ of one sub-band: its own Gaussian shape integrated against the CVRL functions (Simpson, 41 points over ±3.5 w_s) */
-function bandXYZ(s,ws){if(!ws)return visXYZ(1000/s);const n=40,a=s-3.5*ws,h=7*ws/n,X=[0,0,0];let tw=0;
-  for(let i=0;i<=n;i++){const sg=a+i*h,wt=(i===0||i===n?1:(i%2?4:2))*Math.exp(-(((sg-s)/ws)**2)),x=visXYZ(1000/sg);X[0]+=wt*x[0];X[1]+=wt*x[1];X[2]+=wt*x[2];tw+=wt}return X.map(v=>v/tw)}
+function bandXYZ(s,ws,f=visXYZ){if(!ws)return f(1000/s);const n=40,a=s-3.5*ws,h=7*ws/n,X=[0,0,0];let tw=0;
+  for(let i=0;i<=n;i++){const sg=a+i*h,wt=(i===0||i===n?1:(i%2?4:2))*Math.exp(-(((sg-s)/ws)**2)),x=f(1000/sg);X[0]+=wt*x[0];X[1]+=wt*x[1];X[2]+=wt*x[2];tw+=wt}return X.map(v=>v/tw)}
 
