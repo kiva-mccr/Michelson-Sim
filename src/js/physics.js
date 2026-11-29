@@ -2,23 +2,42 @@
 const LN2=Math.log(2),KW=2*Math.sqrt(LN2),LMIN=380,LMAX=800,SMIN=1000/LMAX,SMAX=1000/LMIN,AMM=5;
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-/* CVRL CIE 2006 2-degree XYZ colour-matching functions (CIE 170-2:2015), 390–780 nm in 5 nm steps */
-const CMF=[0.00377,0.0004146,0.01847,0.009383,0.00106,0.0461,0.02214,0.002452,0.1096,0.04743,0.004972,0.2369,0.08954,0.00908,0.4508,0.1446,0.01429,0.7379,0.2036,0.02027,1.052,0.2489,0.02612,1.305,0.2918,0.03319,1.553,0.3227,0.04158,1.748,0.3483,0.05034,1.917,0.3418,0.05743,1.918,0.3225,0.06472,1.849,0.2827,0.07238,1.664,0.2485,0.08515,1.522,0.222,0.106,1.428,0.1807,0.1299,1.251,0.1292,0.1535,0.9992,0.08183,0.1788,0.7552,0.04601,0.2065,0.5617,0.02084,0.2379,0.4099,0.007098,0.2851,0.3106,0.002462,0.3484,0.2377,0.003649,0.4278,0.172,0.01557,0.5205,0.1177,0.04315,0.6206,0.08284,0.07963,0.7181,0.0565,0.1268,0.7946,0.03752,0.1818,0.8576,0.02438,0.2405,0.9071,0.01566,0.3098,0.9545,0.009846,0.3804,0.9814,0.006131,0.4494,0.989,0.00379,0.528,0.9995,0.002327,0.6134,0.9968,0.001432,0.7017,0.9903,0.0008823,0.7968,0.9733,0.0005452,0.8853,0.9425,0.0003387,0.9638,0.8964,0.0002118,1.051,0.8587,0.0001335,1.11,0.8116,8.494e-05,1.144,0.7545,5.461e-05,1.151,0.6919,3.55e-05,1.135,0.627,2.335e-05,1.084,0.5584,1.555e-05,1.007,0.4896,1.048e-05,0.9143,0.423,0,0.8136,0.3609,0,0.6925,0.2981,0,0.5755,0.2417,0,0.4731,0.1943,0,0.3845,0.1547,0,0.2997,0.1193,0,0.2278,0.0898,0,0.1708,0.06671,0,0.1264,0.049,0,0.09225,0.0356,0,0.0664,0.02554,0,0.04711,0.01808,0,0.03292,0.01262,0,0.02262,0.008661,0,0.01575,0.006028,0,0.01097,0.004196,0,0.007609,0.002911,0,0.005215,0.001996,0,0.003569,0.001367,0,0.002465,0.0009447,0,0.001704,0.0006537,0,0.001186,0.0004556,0,0.000827,0.000318,0,0.0005758,0.0002217,0,0.0004058,0.0001566,0,0.0002857,0.0001104,0,0.0002022,7.827e-05,0,0.0001438,5.579e-05,0,0.0001025,3.982e-05,0,7.348e-05,2.86e-05,0,5.26e-05,2.051e-05,0,3.806e-05,1.487e-05,0];
 const MX=[[3.2406,-1.5372,-0.4986],[-0.9689,1.8758,0.0415],[0.0557,-0.2040,1.0570]];
-const toLin=x=>MX.map(r=>r[0]*x[0]+r[1]*x[1]+r[2]*x[2]);
-const desat=c=>{const m=Math.min(c[0],c[1],c[2]);return m<0?c.map(v=>v-m):c};
+/* MS-27, the shown colour keeps the light's luminance: a colour with a negative linear channel gets just enough white (equal
+   linear RGB) to clear it, which keeps its dominant wavelength, then is scaled back to its true Y (adding white alone showed
+   420 nm 6.7× and 500 nm 2.9× too bright). Y ≤ 0 is black. LUM is the Y row of MX⁻¹, LS the luminance of linear white. */
+const cross=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];
+/* MX⁻¹ has columns b×c, c×a, a×b over det, for the rows a, b, c of MX; its Y row is their y components */
+const LUM=(()=>{const[a,b,c]=MX,bc=cross(b,c),ca=cross(c,a),ab=cross(a,b),det=a[0]*bc[0]+a[1]*bc[1]+a[2]*bc[2];return[bc[1],ca[1],ab[1]].map(v=>v/det)})(),LS=LUM[0]+LUM[1]+LUM[2];
+/* showLin(X, Y, Z, white): the linear sRGB shown for a colour, in the shared SHOW array (the one implementation for the plots,
+   the CPU ring and the export; the GLSL and WGSL tone() follow it line for line). With white, a colour past the display's white
+   keeps its luminance and blends toward the grey of that luminance until its largest channel is 1 (white once Y alone
+   exceeds it), so an overexposed colour fades to white instead of clipping to another hue. */
+const SHOW=new Float64Array(3);
+function showLin(X,Y,Z,white){let r=MX[0][0]*X+MX[0][1]*Y+MX[0][2]*Z,g=MX[1][0]*X+MX[1][1]*Y+MX[1][2]*Z,b=MX[2][0]*X+MX[2][1]*Y+MX[2][2]*Z;
+  const m=Math.min(r,g,b,0);if(m<0){const f=Y>0?Y/(Y-m*LS):0;r=(r-m)*f;g=(g-m)*f;b=(b-m)*f}
+  const mx=Math.max(r,g,b);if(white&&mx>1){const G=Y/LS;if(G>=1)r=g=b=1;else{const k=(1-G)/(mx-G);r=G+(r-G)*k;g=G+(g-G)*k;b=G+(b-G)*k}}
+  SHOW[0]=r;SHOW[1]=g;SHOW[2]=b;return SHOW}
+const inGamut=x=>[...showLin(x[0],x[1],x[2],false)];
 const gam=v=>{v=clamp(v,0,1);return v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055};
 const hex=c=>'#'+c.map(v=>Math.round(255*gam(v)).toString(16).padStart(2,'0')).join('');
-function cmf(l){if(l<390||l>780)return null;const t=(l-390)/5,i=Math.min(77,Math.floor(t)),f=t-i;return[0,1,2].map(k=>CMF[3*i+k]*(1-f)+CMF[3*(i+1)+k]*f)}
-const GREY=[0.95*0.25,0.25,1.09*0.25];
-const xyzOf=l=>cmf(l)||GREY;   /* marker colour only */
-/* physics colour: light outside the tabulated 390–780 nm CMF range (or at σ ≤ 0) is invisible and adds nothing to XYZ,
-   but it still carries power, so it counts in I_tot, the interferogram and the ring intensity */
-const ZERO3=[0,0,0],visXYZ=l=>cmf(l)||ZERO3;
+function cmf(l){if(!(l>=390&&l<=830))return null;const t=l-390,i=Math.min(439,Math.floor(t)),f=t-i;return[0,1,2].map(k=>CMF[3*i+k]*(1-f)+CMF[3*(i+1)+k]*f)}
+/* light outside the tabulated 390–830 nm (or at σ ≤ 0) carries power but no colour: invisible, or, with "IR/UV as grey" (IRUV),
+   a neutral grey of luminance 0.25 per unit power (GREY, D65 chromaticity) so it can be seen. The markers always show it grey. */
+const GREY=[0.95047*0.25,0.25,1.08883*0.25];let IRUV=false,EQB=false;
+const colKey=()=>(IRUV?1:0)+(EQB?2:0);  /* in the cache keys of everything drawn with visXYZ or barHex */
+const xyzOf=l=>cmf(l)||GREY;
+/* "Equal brightness per power" (EQB, Kiva, MS-27): each wavelength's XYZ divided by its largest shown linear channel, so equal
+   powers show at equal display strength whatever the eye's sensitivity (a weighting applied before mixing, so mixtures and
+   fringes stay exact for the weighted spectrum) */
+const ZERO3=[0,0,0],visXYZ=l=>{const x=cmf(l)||(IRUV&&l>0?GREY:ZERO3);if(!EQB||x===ZERO3)return x;const c=showLin(x[0],x[1],x[2],false),m=Math.max(c[0],c[1],c[2]);return m>0?x.map(v=>v/m):ZERO3};
 const norm=c=>{const m=Math.max(c[0],c[1],c[2]);return m>1e-9?c.map(v=>v/m):[0.5,0.5,0.5]};
-const markHex=l=>hex(norm(desat(toLin(xyzOf(l)))));
-let BARMAX=0;for(let l=390;l<=780;l++){const c=desat(toLin(cmf(l)));BARMAX=Math.max(BARMAX,...c)}
-const barHex=l=>{const x=cmf(l);return x?hex(desat(toLin(x)).map(v=>v/BARMAX)):'#000000'};
+/* a line marker: its colour's hue at full brightness (the interferogram trace's hueOf likewise) */
+const markHex=l=>hex(norm(inGamut(xyzOf(l))));
+/* the wavelength bar: an equal-energy spectrum at its true relative luminance (Kiva chose option A, MS-27), scaled so the
+   brightest channel anywhere on the bar is 1 */
+let BARMAX=0;for(let l=390;l<=830;l++){const x=cmf(l);BARMAX=Math.max(BARMAX,...inGamut(x))}
+const barHex=l=>{const x=visXYZ(l),m=EQB?1:BARMAX;return hex(inGamut(x).map(v=>v/m))};  /* with EQB every visible nm has largest channel 1 */
 
 const presets={
   hene:[{s:1000/632.8,a:0.85,f:0}],
@@ -32,7 +51,7 @@ const STORE='mich-sim-v2',SAVED=(()=>{try{return JSON.parse(localStorage.getItem
 try{const v=SAVED;
   if(v&&Array.isArray(v.c)){comps=v.c;$('d').value=v.d;if(v.fov)$('fov').value=v.fov;if(v.tx!=null){$('tx').value=v.tx;$('ty').value=v.ty}if(v.ra===false)$('rAuto').checked=false;if(v.env===false)$('envOn').checked=false}}catch(e){}
 comps.forEach(c=>{if(c.on===undefined)c.on=true});
-const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({c:comps,d:$('d').value,fov:$('fov').value,tx:$('tx').value,ty:$('ty').value,ra:$('rAuto').checked,rm:Rman,env:$('envOn').checked,swt:SWT,em:EXMODE,iruv:IRUV,eqb:EQB}))}catch(e){}};
 /* Reading computed styles or box sizes after a DOM write forces the browser to recompute style or layout, and the draw loop
    alternates reads and writes. So theme colours and plot box sizes are read once and cached: colours until the theme changes
    (CSSC, cleared in ui-loop.js), sizes until a ResizeObserver or window resize reports a change (SZC). Same values, read once. */
@@ -54,7 +73,7 @@ let Rauto=50,Rman=91;  /* interferogram half-range (µm): automatic, or manual o
 const RANGE=()=>$('rAuto').checked?Rauto:Rman;
 let SWT=8;  /* sweep: seconds for one pass from −range to +range (MS-14), 0.5–600 s */
 const SWTset=t=>{if(t>0)SWT=clamp(t,0.5,600)};
-if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt)}
+if(SAVED){if(SAVED.rm)Rman=SAVED.rm;if(SAVED.swt)SWTset(+SAVED.swt);IRUV=!!SAVED.iruv;EQB=!!SAVED.eqb}
 const col=c=>markHex(1000/c.s);
 function gamma(d,cs=act()){let re=0,im=0,A=0;for(const c of cs){const w=wOf(c),pc=P(c),e=w?pc*Math.exp(-((Math.PI*w*d)**2)):pc,p=2*Math.PI*c.s*d;re+=e*Math.cos(p);im+=e*Math.sin(p);A+=pc}  /* a line (w = 0) has e^0 = 1 exactly */
   return A?[re/A,im/A]:[0,0]}
@@ -77,7 +96,7 @@ let YM=1;function calcYM(){if(drag)return YM;const ts=trueShape();let m=Math.max
    Giving each sub-band its own coherence envelope keeps the sum equal to the analytic Gaussian (error < 1e-4) at every OPD;
    bare delta-function sub-lines would falsely "revive" interference at delta ~ 1/spacing. */
 const SPAN=2.8;let slKey='',slVal=null;
-function sublines(){const key=JSON.stringify(act().map(c=>[c.s,c.a,c.f]));if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
+function sublines(){const key=JSON.stringify([IRUV,EQB,act().map(c=>[c.s,c.a,c.f])]);if(key===slKey)return slVal;slKey=key;return slVal=splitBands(act())}
 /* the sub-bands of any component list (the startup speed test uses a fixed one) */
 function splitBands(cs){const out=[];let gi=0;for(const c of cs){gi++;if(!c.f){out.push({s:c.s,p:P(c),w:0,g:gi,pka:0});continue}
   /* sub-band count: at least 15, and fine enough that each sub-band is ≤ 0.012 µm⁻¹ wide (≈ 3.5 nm at 550 nm), max 241; spans ±2.8w */

@@ -66,3 +66,8 @@ pinch(ov,{start:()=>{rdrag=null;renderOv()},scale:f=>{setFov(+$('fov').value*f);
 ov.addEventListener('keydown',e=>{const st=e.shiftKey?1:10,k={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,st],ArrowDown:[0,-st]}[e.key];
   if(k){e.preventDefault();tGlide=null;setTilt(+$('tx').value+k[0],+$('ty').value+k[1]);update(false)}
   if(e.key==='+'||e.key==='-'){e.preventDefault();setFov(+$('fov').value*(e.key==='+'?1.1:1/1.1));update(false)}});
+/* colour controls (MS-27): exposure mode, IR/UV as grey, equal brightness per power (saved with the state) */
+const EXB=[['exA','auto'],['exP','peak']],colourUI=()=>{for(const[id,m]of EXB)$(id).setAttribute('aria-pressed',EXMODE===m);$('iruv').checked=IRUV;$('eqb').checked=EQB};
+for(const[id,m]of EXB)$(id).addEventListener('click',()=>{EXMODE=m;colourUI();update(false)});
+$('iruv').addEventListener('change',e=>{IRUV=e.target.checked;update(false)});$('eqb').addEventListener('change',e=>{EQB=e.target.checked;update(false)});
+colourUI();

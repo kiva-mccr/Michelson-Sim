@@ -15,10 +15,10 @@ Uses only the standard library; no npm.
 import pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-JS_ORDER = ["physics.js", "ui-touch.js", "plot1d.js",
+JS_ORDER = ["cmf.js", "physics.js", "ui-touch.js", "plot1d.js",
             "plots-spectrum.js", "plots-out.js", "plots-range.js",
-            "ring-model.js", "ring-shaders.js", "ring-gpu.js", "ring-backends.js", "ring-bench.js", "ring-preview.js", "ring-render.js",
-            "verify.js", "mp4.js", "export.js",
+            "ring-model.js", "ring-shaders.js", "ring-gpu.js", "ring-backends.js", "ring-bench.js", "ring-preview.js", "ring-exposure.js", "ring-render.js",
+            "verify.js", "verify-colour.js", "mp4.js", "export.js",
             "ui-table.js", "ui-ring.js", "ui-mirror.js", "ui-copy.js", "ui-loop.js"]
 
 def build():

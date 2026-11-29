@@ -5,7 +5,7 @@ function quadSpec(fn,delta){/* ∫ S(σ)·fn(σ) dσ, lines exact, Gaussians by 
 /* largest error of a rendered ring (I/I_tot on an N×N grid) against the brute-force 2-D integral of the exact pattern over each
    pixel's footprint, at 8 pixels inside the circle (the Ring pixels and Exported ring checks) */
 function ringBrute(M,cs,N,Ib){const SL=sublines(),hN=N/2,sd=PIXSD*2/N;let e5=0;
-  for(const[fi,fj]of [[0.5,0.5],[0.503,0.497],[0.508,0.512],[0.75,0.5],[0.675,0.325],[0.15,0.3],[0.972,0.475],[0.6,0.95]]){const i0=Math.floor(fi*N),j0=Math.floor(fj*N);const u0=(i0+0.5-hN)/hN,v0=-(j0+0.5-hN)/hN;
+  for(const[fi,fj]of RPTS){const i0=Math.floor(fi*N),j0=Math.floor(fj*N);const u0=(i0+0.5-hN)/hN,v0=-(j0+0.5-hN)/hN;
     const gr=M.grad(u0,v0),fr=8*sd*Math.hypot(...gr)*Math.max(...SL.map(o=>o.s)),n=clamp(Math.ceil(fr*12)+21,21,801);
     let sw=0,si=0;for(let a=0;a<n;a++){const du=-4*sd+8*sd*a/(n-1),wa=Math.exp(-0.5*(du/sd)**2);for(let b=0;b<n;b++){const dv=-4*sd+8*sd*b/(n-1),wt=wa*Math.exp(-0.5*(dv/sd)**2);si+=wt*0.5*(1+gamma(M.opd(u0+du,v0+dv),cs)[0]);sw+=wt}}
     e5=Math.max(e5,Math.abs(Ib[j0*N+i0]-si/sw))}
@@ -40,6 +40,7 @@ async function verify(){
   if(RB.benchP)await RB.benchP;  /* a running speed test may still switch the renderer */
   ringLive=false;if(RB.active==='workers'){renderRing();if(RB.wDone)await RB.wDone}else{while(RB.busy)await RB.done;renderRing(true);if(RB.done)await RB.done}await ringReadback();const e5=ringBrute(M,cs,ring.width,Ibuf);
   row('Ring pixels',`rendered pixel intensity (${beName(RB.active)}) vs brute-force 2-D integral of the exact pattern over its footprint, 8 pixels`,e5,1e-3);
+  await colourChecks(row,M,cs,SL);
   /* 6 coherence */
   const C=coherence();
   if(isFinite(C.hw)){row('Coherence (HWHM)','|γ(l_c)| − ½ at the reported value',Math.abs(Math.hypot(...gamma(C.hw,cs))-0.5),1e-3)}
