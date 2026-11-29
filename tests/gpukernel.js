@@ -4,7 +4,9 @@
 // WebGPU and WebGL2 run in separate browsers: on hosts without a GPU (SwiftShader) one of them can take the other's context down.
 const {chromium}=require('playwright');const fs=require('fs'),os=require('os'),path=require('path');
 const dir=process.argv[2]||path.join(__dirname,'..','src','js');
-const js=['ring-model.js','ring-shaders.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n');
+/* the shaders' tone() takes LS (the luminance of linear white) from physics.js: its MX, cross and LUM lines, not a copy */
+const LSsrc=fs.readFileSync(path.join(dir,'physics.js'),'utf8').split('\n').filter(l=>/^const (MX|cross|LUM)=/.test(l)).join('\n');
+const js=[LSsrc,...['ring-model.js','ring-shaders.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8'))].join('\n');
 const PIXSD=+fs.readFileSync(path.join(dir,'plots-range.js'),'utf8').match(/const PIXSD=([\d.]+);/)[1];  // the page's footprint sd, not a copy
 const page=`<!doctype html><canvas id="ring" width="8" height="8"></canvas><canvas id="gl" width="8" height="8"></canvas><script>
 const $=id=>document.getElementById(id),AMM=5,PIXSD=${PIXSD},clamp=(x,a,b)=>Math.min(b,Math.max(a,x));{
@@ -27,6 +29,8 @@ function score(C,c,out,flipY){const h=c.N/2;let worst=0;
     for(let q=0;q<4;q++)worst=Math.max(worst,Math.abs(out[o+q]-R[q])/R[3])}return worst}
 window.runGPU=async cases=>{const ad=await navigator.gpu.requestAdapter(),dev=await ad.requestDevice(),m=dev.createShaderModule({code:WGSL}),info=await m.getCompilationInfo();
   if(info.messages.some(x=>x.type==='error'))return 'WGSL: '+info.messages.map(x=>x.message).join('; ');
+  /* the display shader (tone(), MS-27) isn't run here, but must at least compile */
+  {const r=await dev.createShaderModule({code:WGSL_R}).getCompilationInfo();if(r.messages.some(x=>x.type==='error'))return 'WGSL_R: '+r.messages.map(x=>x.message).join('; ')}
   const cp=dev.createComputePipeline({layout:'auto',compute:{module:m,entryPoint:'cmain'}}),res=[];
   for(const c of cases){const C=caseOf(c),S=GPUBufferUsage,buf=(a,u)=>{const b=dev.createBuffer({size:Math.max(16,a.byteLength),usage:u|S.COPY_DST});dev.queue.writeBuffer(b,0,a);return b};
     const U=buf(new Float32Array([c.N,C.pk.ng,C.k,c.Nl,2*C.M.d,C.M.d,C.M.T,C.M.kx,C.M.ky,C.s2,C.pk.kbm,1]),S.UNIFORM),sb=buf(C.pk.sb,S.STORAGE),gr=buf(C.pk.gr,S.STORAGE),bytes=c.Nl*c.Nl*16;

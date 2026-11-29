@@ -7,7 +7,7 @@
 const PIXSD=0.5;
 const avgTerm=(ka,kb,dm,t2)=>{const q=1+2*ka*t2;return Math.exp(-(ka*dm*dm+0.5*kb*kb*t2)/q)*Math.cos(kb*dm/q)/Math.sqrt(q)};
 function xyzAt(dm,t2,SL){let X=0,Y=0,Z=0;for(const o of SL){const v=0.5*o.p*(1+avgTerm(o.ka,o.kb,dm,t2));X+=v*o.X[0];Y+=v*o.X[1];Z+=v*o.X[2]}return[X,Y,Z]}
-const hueOf=xyz=>norm(desat(toLin(xyz)));
+const hueOf=xyz=>norm(inGamut(xyz));
 const GL=new Float32Array(4097);for(let i=0;i<=4096;i++)GL[i]=255*gam(i/4096);
 const enc=v=>GL[v<=0?0:v>=1?4096:(v*4096+0.5)|0];
 
@@ -28,7 +28,7 @@ function ifgWin(){const R=RANGE(),d0=D0();if(R!==ifgR){ifgR=R;IFGC=0}IFGC=clamp(
 function ifgTraces(t2){const cs=act(),[lo,hi]=ifgWin(),SL=sublines(),dAt=t=>lo+(hi-lo)*t;return[{sig:fringeSig(dAt,cs),col:t=>rgb8(hueOf(xyzAt(dAt(t),t2,SL))),vary:true,w:0.6,id:'ifgHue'}]}
 function renderIfg(){
   const svg=$('ifg'),cv=$('ifgC'),[W,H]=box(svg);if(!W)return;
-  const dpr=DPR(),[lo,hi]=ifgWin(),key=JSON.stringify([act().map(c=>[c.s,c.a,c.f]),lo,hi,W,H,dpr]),fresh=key!==ifgKey;ifgKey=key;
+  const dpr=DPR(),[lo,hi]=ifgWin(),key=JSON.stringify([act().map(c=>[c.s,c.a,c.f]),colKey(),lo,hi,W,H,dpr]),fresh=key!==ifgKey;ifgKey=key;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const R=(hi-lo)/2,c0=lo+R,pl=46,pr=10,pt=10,pb=42,x=d=>pl+(d-lo)/(hi-lo)*(W-pl-pr),y=v=>pt+(1-v)*(H-pt-pb),mute=css('--mute');
   if(fresh){g.clearRect(0,0,W,H);g.fillStyle='#05070f';g.fillRect(pl,pt,W-pl-pr,H-pt-pb)}

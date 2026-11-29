@@ -19,7 +19,8 @@ The sources are split into small files (MS-12, each under about 10 KB), so a cha
 - `src/html/`: `dialogs-eq.html` (the five equation popups and the Components popup), `dialog-method.html` (method and check table), `dialog-sources.html` (sources [1]–[14]), `dialog-copy.html` (the copy/save menu and the Copy image fallback popup).
 - `src/style.css`: styles.
 - `src/js/`, concatenated in this order inside one block scope, so the files share names freely:
-  - `physics.js`: constants, CMFs and colour, presets and state, `gamma`, `sublines`.
+  - `cmf.js`: the CVRL CIE 2006 2° colour-matching table, 390–830 nm at 1 nm (data only, MS-27).
+  - `physics.js`: constants, colour (`cmf`, `showLin`, `visXYZ`, bars and markers), presets and state, `gamma`, `sublines`.
   - `ui-touch.js`: touch support shared by the controls: `TOUCH`, `fat(e)`, the touch wording of the hints, `pinch` (MS-22) and `longPress` (MS-23).
   - `plot1d.js`: the one helper behind every 1-D plot (MS-25): signals (`fringeSig`, `specSig`), the anti-aliased raster trace (`traceRaster`, `DPK`), vector traces for SVG export (`tracesSVG`), and `traceCheck`.
   - `plots-spectrum.js`: axes and the spectrum editor (skipped when its inputs are unchanged, `specKey`).
@@ -31,8 +32,10 @@ The sources are split into small files (MS-12, each under about 10 KB), so a cha
   - `ring-backends.js`: CPU workers and backend selection.
   - `ring-bench.js`: the startup speed test that ranks the renderers (MS-18).
   - `ring-preview.js`: adaptive preview resolution and the frame-rate measurement.
+  - `ring-exposure.js`: the exposure (Auto (view) or Peak, `ringGain`) and a CPU ring pixel's colour (`xyzRGB`) (MS-27).
   - `ring-render.js`: `renderRing` and the profile.
   - `verify.js`: check table, coherence, live equations.
+  - `verify-colour.js`: the colour check rows (Colour table, Ring colours, Exposure; MS-27).
   - `mp4.js`: H.264 through WebCodecs and a minimal MP4 container writer (MS-23).
   - `export.js`: high-resolution PNG, SVG and MP4 exports of each plot, recomputed at the export size (MS-23).
   - `ui-table.js`: components table, auto ranges, presets.
@@ -104,8 +107,12 @@ The sources are split into small files (MS-12, each under about 10 KB), so a cha
   - First-order fast path: in an evenly spaced group (`g.lin`, set in `prepSL`), e^{ex} and the fringe cos/sin are stepped by exact ratios and re-evaluated directly every 16 sub-bands. It agrees with direct evaluation to < 1e-15 absolute (`tests/fastpath.js`). The −40 cut-off is exact: ex is monotonic along a group, so testing its two ends decides it for every sub-band, otherwise it is tested per sub-band (MS-16, bit-identical).
 - Colour: each Gaussian is split into K sub-band Gaussians.
   - K is between 15 and 241, spanning ±2.8w, with each sub-band at most 0.012 µm⁻¹ wide. See `sublines`.
-  - Each sub-band's XYZ is integrated over its own shape using the CVRL CIE 2006 2° CMFs (390–780 nm, embedded). Light outside that range adds no colour but still counts in the power.
-  - XYZ is converted to sRGB, desaturated, gained per pattern and gamma-encoded.
+  - Each sub-band's XYZ is integrated over its own shape using the CVRL CIE 2006 2° CMFs (390–830 nm at 1 nm, `cmf.js`; MS-27, it was 5 nm to 780 nm). Light outside that range adds no colour but still counts in the power; with **IR/UV as grey** it shows as a grey of luminance 0.25 per unit power.
+  - **Equal brightness per power** (Kiva, MS-27) divides each wavelength's XYZ by the largest channel of its own shown colour before mixing, so equal powers look equally strong whatever the eye's sensitivity.
+  - Shown colour (`showLin`, the one JavaScript implementation; the GLSL and WGSL `tone()` repeat it): XYZ → linear sRGB; a negative channel gets just enough white to clear it and the colour is scaled back to its true Y (dominant wavelength and luminance kept; adding white alone showed 420 nm 6.7× too bright); then the exposure; a colour still above 1 keeps its Y and blends toward white; then sRGB-encoded.
+  - Exposure (Kiva, MS-27): **Auto (view)**, the default, puts the brightest point in the field of view at a largest channel of 1 (`viewOPD`, `brightest`); **Peak** puts the zero-OPD fringe there. Saved with the state.
+  - The wavelength bars show an equal-energy spectrum at its true relative luminance (option A of `mockups/colour/`); line markers and the interferogram trace show the hue at full brightness.
+  - Check rows: Colour table (vs CVRL's 7-figure file, 6e-4), Ring colours (shown pixels decoded vs the mapping worked out separately in XYZ, 6e-3), Exposure (vs a 4× denser search, or the δ = 0 colour by quadrature).
 
 ## Renderers (ring image)
 
@@ -161,7 +168,7 @@ node tests/ifgmarker.js                           # the interferogram's δ₀ ma
 node tests/touch.js                               # touch controls in an emulated phone: drags, tap to add, the selection bar, pinches, no sideways scroll (MS-22)
 ```
 
-`snapshot.js` records every output for 7 spectra on the CPU, worker and WebGL2 renderers. Two runs of the same build are identical, so any difference is real. Only accept a difference at floating-point noise level, and say so. Since MS-13, `ring` and `Ib` differ from pre-MS-13 builds in the hidden corners (r > rcut) only. Since MS-17 (footprint sd 0.4 → 0.5 px), `ring`, `Ib`, `ifgC` (the interferogram colours) and the check table differ from pre-MS-17 builds on purpose; everything else (γ, sub-bands, coherence, plot SVGs, `profC`, equations, readouts) must stay identical. Since MS-25 the spectrum plots draw their curves on canvases (`specC`, `outCv`, recorded too), so `h_spec`, `h_out` and the check table differ from earlier builds, and `ifgC` differs where 1 to 8 fringes fall in a pixel (the na preset); `profC`, γ and the ring are unchanged.
+`snapshot.js` records every output for 7 spectra on the CPU, worker and WebGL2 renderers. Two runs of the same build are identical, so any difference is real. Only accept a difference at floating-point noise level, and say so. Since MS-13, `ring` and `Ib` differ from pre-MS-13 builds in the hidden corners (r > rcut) only. Since MS-17 (footprint sd 0.4 → 0.5 px), `ring`, `Ib`, `ifgC` (the interferogram colours) and the check table differ from pre-MS-17 builds on purpose; everything else (γ, sub-bands, coherence, plot SVGs, `profC`, equations, readouts) must stay identical. Since MS-25 the spectrum plots draw their curves on canvases (`specC`, `outCv`, recorded too), so `h_spec`, `h_out` and the check table differ from earlier builds, and `ifgC` differs where 1 to 8 fringes fall in a pixel (the na preset); `profC`, γ and the ring are unchanged. Since MS-27 every colour differs on purpose (the ring's RGB, `ifgC`, the spectrum plots' bars and fills, the check table); I/I_tot (`Ib`), γ, `profC` and the readouts must stay identical, and the sub-band XYZ changes only by the 1 nm table.
 
 - The Node tests share `tests/_common.js` (the hook point, a temporary page per process, MathJax routing, launch flags), so any two of them can run at the same time.
 - Offline, or with the CDN blocked: `npm i mathjax@3.2.2`, then set `MATHJAX_DIR=…/node_modules/mathjax` and the tests serve MathJax from there.
@@ -190,6 +197,7 @@ These were only checked in headless Chromium on a cloud machine without a GPU. K
 - The lobing fix (MS-20) was checked in headless Chromium at device pixel ratios 1 and 2 (screenshots against the exact pattern). Its at-rest render times on the CPU paths at high resolution (tilted LED at dpr 2: about 1.1 s on 3 workers, 3.5 s on the main thread) were measured on the cloud machine only.
 - Copy and save (MS-23) were checked in headless Chromium only (the clipboard with permission granted, downloads, a phone emulated with synthetic touch events). Pasting into real apps, Safari's and Firefox's clipboards, a real phone's long-press, downloads from inside the claude.ai artifact frame, how the SVGs open in Illustrator or Inkscape, and the MP4s in players other than ffmpeg (they decode there) have not been seen. A ring MP4 at 4× computes hundreds of exact frames and can take minutes; on a phone, longer.
 - The δ₀ marker drag and the following window (MS-26) were checked in headless Chromium only (mouse, and synthetic touches on an emulated iPhone 13). While the window follows the marker the interferogram trace is recomputed every frame: 4–12 ms a frame at 1366×657, device pixel ratio 2, on the cloud host; on Kiva's machine it has not been measured. The interferogram box keeps `touch-action:pan-y`, so on a real phone a mostly vertical finger drag on the marker may scroll the page instead.
+- The MS-27 colours were checked in headless Chromium only (CPU, workers and SwiftShader WebGL2, by the Ring colours row and screenshots). The WebGPU display shader's `tone()` is only compiled, never run in a test; on WebGPU the Ring colours row tones the XYZ readback in JavaScript. How the true-luminance colours and the Auto exposure look on Kiva's screen, including Auto's brightness changing while d moves, has not been seen.
 - The layout checks ran in headless Chromium only. Firefox and Safari have never been tested.
 - The touch controls (MS-22) were checked only in headless Chromium emulating phones (iPhone 13, a 320 px Android, landscape), with synthetic touch events. They have not been used on a real phone, and iOS Safari, where `dblclick` and long-press behave differently, has never been tested.
 - The 1-D plot helper (MS-25) was checked in headless Chromium at device pixel ratios 1 and 2 only (screenshots, the check rows, `tests/plotstable.js`). How the dense-fringe bands look on Kiva's screen has not been seen. The interfered spectrum now costs about 3–13 ms per frame while d moves on the cloud host (it was under 1 ms when it aliased); on Kiva's machine, and on phones, it has not been measured.

@@ -1,5 +1,5 @@
 let ringKey='',ringWasLive=false;
-function ringInputs(){sublines();return JSON.stringify([slKey,$('d').value,$('fov').value,$('tx').value,$('ty').value,ring.width,RB.active,...box($('prof')),document.documentElement.dataset.theme])}
+function ringInputs(){sublines();return JSON.stringify([slKey,EXMODE,$('d').value,$('fov').value,$('tx').value,$('ty').value,ring.width,RB.active,...box($('prof')),document.documentElement.dataset.theme])}
 function renderRingIfNeeded(){if(RB.benching)return;  /* the speed test is running: keep the last image (ringKey is reset when it ends) */
   const k=ringInputs();if(k===ringKey&&!(ringWasLive&&!ringLive))return;ringKey=k;ringWasLive=ringLive;renderRing()}
 /* reusable image buffers (one per size) and the small off-screen canvas for previews */
@@ -69,11 +69,6 @@ function renderRing(sync){
       else{sliced(job,N,4,rows,present);ringProfile(M);return}}
   }else{D.fill(0);for(let o=3;o<D.length;o+=4)D[o]=255}
   present(0,N);ringProfile(M);if(ringLive&&cs.length)lqRecord(pathKey,Nl,performance.now()-T0);LQ.ms=performance.now()-T0}
-/* the display gain: the brightest linear sRGB channel of the whole spectrum's colour maps to 1 */
-/* one ring pixel's colour: XYZ to linear sRGB, desaturated by adding white, the pattern's gain, then gamma-encoded (the CPU paths and the export) */
-function xyzRGB(D,o,X,Y,Z,gain){const r=MX[0][0]*X+MX[0][1]*Y+MX[0][2]*Z,g=MX[1][0]*X+MX[1][1]*Y+MX[1][2]*Z,b=MX[2][0]*X+MX[2][1]*Y+MX[2][2]*Z,m=Math.min(r,g,b,0);
-  D[o]=enc((r-m)*gain);D[o+1]=enc((g-m)*gain);D[o+2]=enc((b-m)*gain);D[o+3]=255}
-function ringGain(SL){let fX=0,fY=0,fZ=0;for(const o of SL){fX+=o.p*o.X[0];fY+=o.p*o.X[1];fZ+=o.p*o.X[2]}return 1/Math.max(...desat(toLin([fX,fY,fZ])),1e-9)}
 /* a progressive at-rest pass: work(j, j+step) over rows 0..n in ~12 ms slices between frames, paint(first, end) after each slice.
    A newer render (job ≠ ringJob) cancels it. RB.wDone resolves when it finishes or is superseded (the checks and the speed test wait for it). */
 function sliced(job,n,step,work,paint){let j=0,done;RB.wDone=new Promise(r=>done=r);

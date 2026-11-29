@@ -30,7 +30,7 @@ function outVec(){const[W,H]=box($('out')),[pl,pr,pt,pb]=OUTPAD,X=t=>pl+t*(W-pl-
 function renderOut(){
   const svg=$('out'),[W,H]=box(svg);if(!W)return;
   const[pl,pr,pt,pb]=OUTPAD,[l0,l1]=outWin(),fr=css('--fr'),ts=trueShape(),cs=act();OG={W,pl,pr,l0,l1};
-  const key=JSON.stringify([l0,l1,W,H,YM,css('--mute')]);if(key!==outC.key)outC={key,A:axes(W,H,pl,pr,pt,pb,'S_out (rel.)',l0,l1,YM)};
+  const key=JSON.stringify([l0,l1,W,H,YM,css('--mute'),colKey()]);if(key!==outC.key)outC={key,A:axes(W,H,pl,pr,pt,pb,'S_out (rel.)',l0,l1,YM)};
   const{A}=outC,{x,y}=A,T=s=>0.5*(1+Math.cos(2*Math.PI*s*D0()));
   const P=plotCanvas($('outCv'),W,H,pl,pr,pt,pb);
   if(ts){const f=outFill(P.Wd,P.Wd),g=P.g;g.beginPath();g.moveTo(P.x0,P.y0+P.Hd);for(let i=0;i<=P.Wd;i++)g.lineTo(P.x0+i,P.y0+(1-f[i])*P.Hd);g.lineTo(P.x0+P.Wd,P.y0+P.Hd);g.closePath();

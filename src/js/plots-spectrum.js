@@ -17,7 +17,7 @@ const spec=$('spec');let G={},specKey='';
 function renderSpec(){
   const [W,H]=box(spec);if(!W)return;
   /* the editor depends only on the components, the selection, drag state, size and theme colours, not on d: skip identical redraws */
-  const key=JSON.stringify([comps,sel,!!drag,W,H,DPR(),css('--fr'),css('--ink'),css('--mute')]);if(key===specKey)return;specKey=key;selBar();
+  const key=JSON.stringify([comps,sel,!!drag,W,H,DPR(),colKey(),css('--fr'),css('--ink'),css('--mute')]);if(key===specKey)return;specKey=key;selBar();
   const pl=40,pr=12,pt=20,pb=36,ym=calcYM(),A=axes(W,H,pl,pr,pt,pb,'Spectral density (rel.)',LMIN,LMAX,ym),{x,y}=A;G={x,y,W,H,pl,pr,pt,pb,ym};
   let h=A.h;
   comps.forEach((c,i)=>{const cc=col(c),X=x(c.s),Y=y(c.a),on=i===sel,op=c.on?1:0.35;

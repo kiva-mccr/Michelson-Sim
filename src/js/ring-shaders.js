@@ -59,8 +59,11 @@ vec4 pix(float u,float v){
   return acc;}`;
 const TONE_GLSL=`
 float gam(float v){v=clamp(v,0.,1.);return v<=0.0031308?12.92*v:1.055*pow(v,1./2.4)-0.055;}
-vec3 tone(vec4 x){vec3 c=vec3(dot(vec3(3.2406,-1.5372,-0.4986),x.xyz),dot(vec3(-0.9689,1.8758,0.0415),x.xyz),dot(vec3(0.0557,-0.2040,1.0570),x.xyz));
-  float m=min(min(c.r,c.g),min(c.b,0.));c=(c-m)*uGain;return vec3(gam(c.r),gam(c.g),gam(c.b));}`;
+/* showLin (physics.js) line for line: the exposure, into the gamut keeping Y, then past white toward the grey of that Y (MS-27) */
+vec3 tone(vec4 x){vec3 X=x.xyz*uGain;float Y=X.y;vec3 c=vec3(dot(vec3(3.2406,-1.5372,-0.4986),X),dot(vec3(-0.9689,1.8758,0.0415),X),dot(vec3(0.0557,-0.2040,1.0570),X));
+  float m=min(min(c.r,c.g),min(c.b,0.));if(m<0.)c=Y>0.?(c-m)*(Y/(Y-m*${LS})):vec3(0.);
+  float mx=max(max(c.r,c.g),c.b);if(mx>1.){float g=Y/${LS};c=g>=1.?vec3(1.):g+(c-g)*((1.-g)/(mx-g));}
+  return vec3(gam(c.r),gam(c.g),gam(c.b));}`;
 /* WGSL is different enough that it is written out separately (same expressions, line for line) */
 const WGSL_HEAD=`struct Prm{a:vec4f,b:vec4f,c:vec4f};
 @group(0) @binding(0) var<uniform> P:Prm;`;
@@ -118,8 +121,11 @@ fn gam(v0:f32)->f32{let v=clamp(v0,0.,1.);return select(1.055*pow(v,1./2.4)-0.05
     let k=P.a.x/f32(Nl);let fx=clamp(pos.x/k-0.5,0.,f32(Nl-1u));let fy=clamp(pos.y/k-0.5,0.,f32(Nl-1u));
     let i0=u32(fx);let j0=u32(fy);let i1=min(i0+1u,Nl-1u);let j1=min(j0+1u,Nl-1u);let tx=fx-f32(i0);let ty=fy-f32(j0);
     x=mix(mix(OUT[j0*Nl+i0],OUT[j0*Nl+i1],tx),mix(OUT[j1*Nl+i0],OUT[j1*Nl+i1],tx),ty);}
-  var c=vec3f(dot(vec3f(3.2406,-1.5372,-0.4986),x.xyz),dot(vec3f(-0.9689,1.8758,0.0415),x.xyz),dot(vec3f(0.0557,-0.2040,1.0570),x.xyz));
-  let m=min(min(c.r,c.g),min(c.b,0.));c=(c-m)*P.c.w;return vec4f(gam(c.r),gam(c.g),gam(c.b),1.);}`;
+  /* showLin (physics.js) line for line, as tone() in the GLSL (MS-27) */
+  let X=x.xyz*P.c.w;let Y=X.y;var c=vec3f(dot(vec3f(3.2406,-1.5372,-0.4986),X),dot(vec3f(-0.9689,1.8758,0.0415),X),dot(vec3f(0.0557,-0.2040,1.0570),X));
+  let m=min(min(c.r,c.g),min(c.b,0.));if(m<0.){c=select(vec3f(0.),(c-m)*(Y/(Y-m*${LS})),Y>0.);}
+  let mx=max(max(c.r,c.g),c.b);if(mx>1.){let g=Y/${LS};c=select(g+(c-g)*((1.-g)/(mx-g)),vec3f(1.),g>=1.);}
+  return vec4f(gam(c.r),gam(c.g),gam(c.b),1.);}`;
 /* fragment-shader version for WebGL2 */
 const GLSL_HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
