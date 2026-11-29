@@ -66,8 +66,10 @@ pinch(ov,{start:()=>{rdrag=null;renderOv()},scale:f=>{setFov(+$('fov').value*f);
 ov.addEventListener('keydown',e=>{const st=e.shiftKey?1:10,k={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,st],ArrowDown:[0,-st]}[e.key];
   if(k){e.preventDefault();tGlide=null;setTilt(+$('tx').value+k[0],+$('ty').value+k[1]);update(false)}
   if(e.key==='+'||e.key==='-'){e.preventDefault();setFov(+$('fov').value*(e.key==='+'?1.1:1/1.1));update(false)}});
-/* colour controls (MS-27): exposure mode, IR/UV as grey, equal brightness per power (saved with the state) */
-const EXB=[['exA','auto'],['exP','peak']],colourUI=()=>{for(const[id,m]of EXB)$(id).setAttribute('aria-pressed',EXMODE===m);$('iruv').checked=IRUV;$('eqb').checked=EQB};
-for(const[id,m]of EXB)$(id).addEventListener('click',()=>{EXMODE=m;colourUI();update(false)});
-$('iruv').addEventListener('change',e=>{IRUV=e.target.checked;update(false)});$('eqb').addEventListener('change',e=>{EQB=e.target.checked;update(false)});
+/* colour controls (MS-27, MS-28): two segmented switches, Exposure and Brightness, saved with the state; each button names
+   its switch (k) and the value it sets */
+const SEG={exA:['ex','auto'],exP:['ex','peak'],brE:['br',false],brQ:['br',true]},
+  segGet={ex:()=>EXMODE,br:()=>EQB},segSet={ex:v=>{EXMODE=v},br:v=>{EQB=v}},
+  colourUI=()=>{for(const id in SEG){const[k,v]=SEG[id];$(id).setAttribute('aria-pressed',segGet[k]()===v)}};
+for(const id in SEG)$(id).addEventListener('click',()=>{const[k,v]=SEG[id];segSet[k](v);colourUI();update(false)});
 colourUI();

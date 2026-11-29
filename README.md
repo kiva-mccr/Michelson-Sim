@@ -6,7 +6,7 @@ While you drag, the ring shows a lower-resolution preview sized to what your dev
 
 On the interference pattern, drag the white dot to tilt the mirror, and drag the rim (or the two-way arrow on it, bottom right) or scroll to change the field of view.
 
-Colours are what an eye would see, from the CVRL CIE 2006 colour-matching functions (1 nm table), at their true relative brightness: under the pattern, Exposure sets what is shown at full brightness (Auto: the brightest point in view; Peak: the zero-OPD fringe), *IR/UV as grey* shows light outside 390–830 nm as grey instead of invisible, and *Equal brightness per power* shows every wavelength equally strong per unit power instead of weighting it by the eye's sensitivity.
+Colours are what an eye would see, from the CVRL CIE 2006 colour-matching functions (1 nm table), at their true relative brightness: under the pattern, Exposure sets what is shown at full brightness (Auto: the brightest point in view; Peak: the zero-OPD fringe), and Brightness is *Eye* (weighted by the eye's sensitivity, so IR and UV are invisible) or *Equal power* (every wavelength equally strong per unit power, fading gradually to grey where the eye stops seeing it, on the IR and UV sides alike).
 
 On a phone or tablet, the controls work by touch: drag the dots and handles on the spectrum, tap to add a line, tap a dot to type its exact values or delete it in the bar below the plot, and pinch where a mouse would scroll (the pattern's field of view, the mirror range, both plots' zoom). Double-tap the pattern to reset the tilt.
 
