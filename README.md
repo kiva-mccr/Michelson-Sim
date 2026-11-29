@@ -20,7 +20,7 @@ On a phone or tablet, the controls work by touch: drag the dots and handles on t
 - `mockups/sweep-duration-mockups.html`: the three sweep-time options for MS-14 (A was built)
 - `mockups/colour/`: the MS-27 colour mock-ups (rings now vs new under both exposures, and the wavelength-bar options; A was built)
 - `tests/`: Playwright checks for correctness, layout and performance, plus `snapshot.js` / `compare_snapshots.py` (Node) to confirm that a change leaves every output identical, `gpukernel.js` (Node) to check the GPU pixel kernels against the exact float64 formula, `antialias.js` (Node) to check moving previews against brute-force footprint integrals and the ring for moiré, `plotstable.js` (Node) to check that the profile, interferogram and interfered spectrum are identical moving and at rest, `sweepres.js` (Node) to check that the sweep uses the same adaptive preview as a drag, `touch.js` (Node) to check the touch controls in an emulated phone, `ifgmarker.js` (Node) to check dragging the interferogram's δ₀ marker and the window following it, `export.js` (Node) to check the copy/save menu and its exports, and `autopick.py` to check that the startup speed test picks the fastest renderer; `_common.py` and `_common.js` hold the shared setup
-- `ROADMAP.md`: the steps (by ID), done and next, and the settled and shelved decisions
+- `ROADMAP.md`: the steps (by ID), done, next and queued, and the settled and shelved decisions
 - `.claude/CHECKLIST.md`: what to check before handing a change over
 - `*.md` beside each code file: what the file does, and its rules and pitfalls
 - `CLAUDE.md`: requirements, architecture and conventions for working on this project with Claude Code
